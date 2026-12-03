@@ -1,0 +1,45 @@
+menu "C4 Modbus gateway"
+
+config C4GW_WIFI_SSID
+    string "Wi-Fi SSID"
+    default "my-ssid"
+
+config C4GW_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config C4GW_HOSTNAME
+    string "DHCP hostname"
+    default "c4gw"
+
+config C4GW_OTA_TOKEN
+    string "Token required in the X-OTA-Token header for /update"
+    default "change-me"
+
+config C4GW_BAUD
+    int "RS-485 baud rate (both segments, 8E1)"
+    default 19200
+
+config C4GW_UNIT_TIMEOUT_MS
+    int "Time to wait for the C4 to start answering (ms)"
+    default 150
+    help
+        Writes are acknowledged in about 70 ms. Keep this short: while the bus
+        waits on a dead HA request, the panel's next poll waits too.
+
+config C4GW_PANEL_DEADLINE_MS
+    int "Drop a reply to the panel if it would arrive later than this (ms)"
+    default 500
+    help
+        Replying after the panel has given up risks colliding with its retry.
+        Measure the panel's real timeout during bring-up and set this below it.
+
+config C4GW_MBTCP_PORT
+    int "Modbus TCP port"
+    default 502
+
+config C4GW_LOG_FRAMES
+    bool "Log every RTU transaction (bring-up/sniffing)"
+    default n
+
+endmenu

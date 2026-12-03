@@ -1,0 +1,32 @@
+Ref,Qty,Fit,Value,Suggested part,Footprint,Notes
+U1 U2,2,yes,RS-485 transceiver 3.3 V,TI SN75HVD12P (or SN65HVD12P for -40 C; Tudi SN75HVD12P-TUDI = LCSC C55214310; MAX3483CPA+ / MAX3485CPA+ also fit),DIP-8 socket,All pin-compatible 3.3 V parts. Notch toward the silkscreen notch
+(sockets),2,yes,DIP-8 IC socket,any 2.54 mm DIP-8 socket,,Notch toward the silkscreen notch
+J1 J2,2,yes,RJ45 8P8C jack,Amphenol 54602-908LF (horizontal; no magnetics; unshielded),RJ45_Amphenol_54602-x08_Horizontal,Do NOT substitute a MagJack
+J4 J6,2,yes,1x15 female header,2.54 mm,PinSocket_1x15,DevKit rows 25.40 mm apart
+PS1,1,yes,5 V 0.5 A switching regulator 9-72 V in,RECOM R-78HB5.0-0.5,SIP-3,Pin-compatible with R-78E; rated above the TVS clamp. Pin 1 = Vin (square pad)
+F1,1,yes,PTC fuse 0.17 A hold / 0.34 A trip,Bourns MF-R017,radial 5.1 mm pitch (7.4 mm body),Hold drops to ~0.11 A at 60 C; measure sustained input current at bring-up
+D1,1,yes,Schottky diode 60 V 1 A,Vishay SB160,DO-41,Reverse polarity; 60 V rating covers C1 charged to the ~50 V TVS clamp. Band = cathode = square pad
+D2,1,yes,Schottky diode 40 V 1 A,1N5819,DO-41,Stops USB back-feeding PS1. Band = cathode = square pad
+D3,1,yes,TVS 36 V unidirectional,P6KE36A,DO-15,Stand-off ~31 V; clamp <= ~50 V (below C1 63 V and PS1 72 V). Band = cathode = square pad
+D4 D5,2,recommended,RS-485 TVS,Semtech / Bourns SM712 (SOT-23),SOT-23 BOTTOM side,Optional but recommended for a permanent install; underside under each jack's A/B pins
+U3,1,yes,Supervisor + 1.6 s watchdog open-drain,TI TPS3828-33DBVR,SOT-23-5 (top side),Resets the ESP32 via EN if GPIO13 stops toggling; pin 1 = RESET
+K1,1,yes,DPDT signal relay 5 V high-sensitivity coil,Omron G5V-2-H1 5VDC (30 mA),Relay_DPDT_Omron_G5V-2 (1.0 mm holes),Must be the -H1 version. Coil off = panel wired straight to the unit
+Q1,1,yes,NPN transistor,2N3904 (TO-92),TO-92 wide (2.54 mm),Bend legs to the wide footprint; flat side per silkscreen
+D6,1,yes,Flyback diode,1N4148,DO-35,Band = cathode toward +5 V (square pad)
+D7,1,yes,LED 3 mm green,any 3 mm green LED,LED_D3.0mm,'GW' = gateway mode (relay energised). Flat side / short leg = cathode = square pad
+R11,1,yes,680 Ohm 1/4 W,carbon or metal film,axial,Q1 base: ~3.7 mA for hard saturation at 33 mA
+R13,1,yes,1 kOhm 1/4 W,carbon or metal film,axial,LED resistor (stands vertical)
+R12,1,yes,10 kOhm 1/4 W,carbon or metal film,axial,Base pull-down: keeps the relay OFF (bypass) during boot/reset
+C1,1,yes,22 uF 63 V electrolytic,6.3 mm dia / 2.5 mm pitch,CP_Radial_D6.3mm_P2.50mm,63 V: above the TVS clamp. Polarised: + = square pad
+C2,1,yes,47 uF 16 V electrolytic,6.3 mm dia / 2.5 mm pitch,CP_Radial_D6.3mm_P2.50mm,R-78HB max capacitive load 100 uF: C2 (+20%) + DevKit input caps must stay below. Polarised: + = square pad
+C3 C4 C5 C6,4,yes,100 nF ceramic 50 V,2.5 mm pitch,C_Disc_D3.0mm_P2.50mm,
+R1 R6,2,yes,10 kOhm 1/4 W,carbon or metal film,axial,RO pull-ups
+R2 R7,2,yes,10 kOhm 1/4 W,carbon or metal film,axial,DE/RE pull-downs (receive mode at boot)
+R8 R9,2,yes,680 Ohm 1/4 W,carbon or metal film,axial,Panel-side idle bias (panel measured 4.2 kOhm A-B: not terminated)
+R3 R4,2,DNP,680 Ohm 1/4 W,,axial,Unit-side bias: the C4 biases its own bus
+R5 R10,2,DNP,120 Ohm 1/4 W,,axial,Termination: not needed (neither end terminated; short runs at 19200 baud)
+JP1 JP2,2,DNP,1x2 pin header + shunt,2.54 mm,PinHeader_1x02,Only with R5/R10
+J3,1,optional,1x4 pin header,2.54 mm,PinHeader_1x04,Expansion: 1 = 3V3 / 2 = GPIO32 / 3 = GPIO33 / 4 = GND
+TP1 TP2 TP3,3,optional,Test pads VIN / +5V / GND,bare pads or THT test loops,TestPoint_THTPad_D2.0mm_Drill1.0mm,
+H1-H4,4,yes,M3 standoff + screw,nylon,3.2 mm hole,92 x 54 mm pattern; holes tied to GND
+(module),1,yes,ESP32 30-pin DevKit,QIQIAZI ESP32-WROOM-32 USB-C (CH340),,Antenna end toward the board edge

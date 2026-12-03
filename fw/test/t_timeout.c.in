@@ -1,0 +1,71 @@
+
+#define _GNU_SOURCE
+#include <pthread.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdatomic.h>
+#include <time.h>
+#include <unistd.h>
+typedef pthread_mutex_t *SemaphoreHandle_t;
+#define pdTRUE 1
+#define pdMS_TO_TICKS(x) (x)
+static int64_t now_us(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1000000LL+t.tv_nsec/1000; }
+static int64_t esp_timer_get_time(void){ return now_us(); }
+static int xSemaphoreTake(SemaphoreHandle_t m, int ms){
+    struct timespec ts; clock_gettime(CLOCK_REALTIME,&ts);
+    ts.tv_sec += ms/1000; ts.tv_nsec += (ms%1000)*1000000L;
+    if (ts.tv_nsec >= 1000000000L){ ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
+    return pthread_mutex_timedlock(m,&ts)==0;
+}
+static void xSemaphoreGive(SemaphoreHandle_t m){ pthread_mutex_unlock(m); }
+#define ESP_LOGW(...)
+#define GW_RELAY_GPIO 18
+#define GW_UNIT_RTS 27
+#define GW_PANEL_RTS 4
+#define SIG_GPIO_OUT_IDX 256
+#define REENGAGE_AFTER_S 60
+#define MODE_LOCK_BUDGET_US 400000
+static pthread_mutex_t mu_u = PTHREAD_MUTEX_INITIALIZER, mu_p = PTHREAD_MUTEX_INITIALIZER;
+static SemaphoreHandle_t unit_tx = &mu_u, panel_tx = &mu_p;
+static volatile bool relaying, drivers_detached;
+static volatile int64_t bypass_since_us, next_try_us;
+static struct { unsigned bypass_events; } gw_stats;
+static atomic_int unit_driving, panel_driving, violation, relay_moved;
+static int lvl_unit = 1, lvl_panel = 1;
+static void gpio_set_level(int pin, int v){
+    if (pin == GW_UNIT_RTS) lvl_unit = v;
+    else if (pin == GW_PANEL_RTS) lvl_panel = v;
+    else if (pin == GW_RELAY_GPIO && v == 0) {      /* contacts close: both drivers must be off */
+        if (atomic_load(&unit_driving) || atomic_load(&panel_driving)) atomic_store(&violation, 1);
+        atomic_store(&relay_moved, 1);
+    }
+}
+/* routing a DE pin to a plain GPIO at level 0 disables that driver, whatever its UART does */
+static void esp_rom_gpio_connect_out_signal(int pin, int sig, bool inv, bool oen){
+    if (sig != SIG_GPIO_OUT_IDX) return;
+    if (pin == GW_UNIT_RTS && lvl_unit == 0) atomic_store(&unit_driving, 0);
+    if (pin == GW_PANEL_RTS && lvl_panel == 0) atomic_store(&panel_driving, 0);
+}
+@FORCE@@BYPASS@
+static void *stall_unit(void *a){ pthread_mutex_lock(&mu_u); atomic_store(&unit_driving,1); pause(); return 0; }
+static void *stall_panel(void *a){ pthread_mutex_lock(&mu_p); atomic_store(&panel_driving,1); pause(); return 0; }
+static int run(int which){       /* 1 = unit stalls, 2 = panel stalls, 3 = both */
+    pthread_t a, b;
+    atomic_store(&violation,0); atomic_store(&relay_moved,0); relaying = true;
+    if (which & 1) pthread_create(&a,0,stall_unit,0);
+    if (which & 2) pthread_create(&b,0,stall_panel,0);
+    usleep(20000);
+    int64_t t0 = now_us(); gateway_bypass(); double ms = (now_us()-t0)/1000.0;
+    const char *n[] = {"", "unit transmitter stalled", "panel transmitter stalled", "both stalled"};
+    bool ok = !atomic_load(&violation) && atomic_load(&relay_moved);
+    printf("  %-26s relay closed=%d  closed with a driver enabled=%d  took %4.0f ms  %s\n", n[which],
+           atomic_load(&relay_moved), atomic_load(&violation), ms, ok ? "PASS" : "FAIL");
+    return ok;
+}
+int main(void){
+    int ok = 1;
+    for (int w = 1; w <= 3; w++) { ok &= run(w); pthread_mutex_t z = PTHREAD_MUTEX_INITIALIZER; mu_u = z; mu_p = z;
+        atomic_store(&unit_driving,0); atomic_store(&panel_driving,0); lvl_unit = lvl_panel = 1; }
+    fflush(stdout); _exit(ok ? 0 : 1);
+}

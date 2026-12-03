@@ -1,0 +1,13 @@
+* text=auto
+
+# KiCad sources are text: keep LF so diffs between revisions stay readable
+*.kicad_pcb text eol=lf
+*.kicad_sch text eol=lf
+*.kicad_pro text eol=lf
+*.kicad_sym text eol=lf
+sym-lib-table text eol=lf
+
+# Fabrication outputs and docs
+*.pdf binary
+*.png binary
+*.zip binary

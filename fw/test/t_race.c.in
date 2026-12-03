@@ -1,0 +1,85 @@
+
+#define _GNU_SOURCE
+#include <pthread.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdatomic.h>
+#include <time.h>
+#include <unistd.h>
+typedef pthread_mutex_t *SemaphoreHandle_t;
+#define pdTRUE 1
+#define pdMS_TO_TICKS(x) (x)
+#define portMAX_DELAY 1000000
+static int xSemaphoreTake(SemaphoreHandle_t m, int ms) {
+    struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
+    ts.tv_sec += ms / 1000; ts.tv_nsec += (ms % 1000) * 1000000L;
+    if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
+    return pthread_mutex_timedlock(m, &ts) == 0;
+}
+static void xSemaphoreGive(SemaphoreHandle_t m) { pthread_mutex_unlock(m); }
+#define ESP_LOGW(...)
+#define GW_RELAY_GPIO 18
+#define REENGAGE_AFTER_S 60
+static pthread_mutex_t mu_unit = PTHREAD_MUTEX_INITIALIZER, mu_panel = PTHREAD_MUTEX_INITIALIZER;
+static SemaphoreHandle_t unit_tx = &mu_unit, panel_tx = &mu_panel;
+#define MODE_LOCK_BUDGET_US 400000
+#define GW_UNIT_RTS 27
+#define GW_PANEL_RTS 4
+#define SIG_GPIO_OUT_IDX 256
+static volatile bool drivers_detached;
+static void esp_rom_gpio_connect_out_signal(int p,int s,bool i,bool o){}
+static volatile bool relaying;
+static volatile int64_t bypass_since_us, next_try_us;
+static struct { unsigned bypass_events; } gw_stats;
+static atomic_int relay_contacts;          /* 1 = segments separated */
+static atomic_int unit_driving, panel_driving, violations;
+static int64_t esp_timer_get_time(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1000000LL+t.tv_nsec/1000; }
+static void gpio_set_level(int pin, int v) {
+    if (pin != GW_RELAY_GPIO) return;
+    /* the contacts move: nobody may be driving either segment right now */
+    if (atomic_load(&unit_driving) || atomic_load(&panel_driving)) atomic_fetch_add(&violations, 1);
+    atomic_store(&relay_contacts, v);
+}
+@FORCE@@BYPASS@static atomic_int stop, frames_u, frames_p;
+static void tx(atomic_int *driving, atomic_int *count) {   /* write + wait_tx_done */
+    atomic_store(driving, 1); usleep(200); atomic_fetch_add(count, 1); atomic_store(driving, 0);
+}
+static void *bus_task(void *a) {          /* same pattern as the firmware's bus task */
+    while (!atomic_load(&stop)) {
+        xSemaphoreTake(unit_tx, portMAX_DELAY);
+        if (relaying) tx(&unit_driving, &frames_u);
+        xSemaphoreGive(unit_tx);
+        usleep(50);
+    }
+    return 0;
+}
+static void *panel_task(void *a) {        /* same pattern as the firmware's panel reply */
+    while (!atomic_load(&stop)) {
+        xSemaphoreTake(panel_tx, portMAX_DELAY);
+        if (relaying) tx(&panel_driving, &frames_p);
+        xSemaphoreGive(panel_tx);
+        usleep(70);
+    }
+    return 0;
+}
+static void engage_model(void) {          /* firmware engage(): both locks across the switch */
+    xSemaphoreTake(unit_tx, portMAX_DELAY); xSemaphoreTake(panel_tx, portMAX_DELAY);
+    gpio_set_level(GW_RELAY_GPIO, 1); relaying = true;
+    xSemaphoreGive(panel_tx); xSemaphoreGive(unit_tx);
+}
+int main(void) {
+    pthread_t b, p;
+    engage_model();
+    pthread_create(&b, 0, bus_task, 0); pthread_create(&p, 0, panel_task, 0);
+    for (int i = 0; i < 4000; i++) {      /* hammer mode changes from a third thread */
+        usleep(150 + (i * 37) % 400);
+        gateway_bypass();
+        usleep(100 + (i * 53) % 300);
+        engage_model();
+    }
+    atomic_store(&stop, 1); pthread_join(b, 0); pthread_join(p, 0);
+    printf("mode changes: %d   unit frames: %d   panel frames: %d   relay moved while driving: %d\n",
+           8000, atomic_load(&frames_u), atomic_load(&frames_p), atomic_load(&violations));
+    return atomic_load(&violations) != 0;
+}

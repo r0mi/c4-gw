@@ -1,0 +1,50 @@
+
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+typedef int TickType_t;
+#define pdMS_TO_TICKS(x) (x)
+#define GW_UNIT_UART 1
+#define GW_PANEL_UART 2
+#define GW_RELAY_GPIO 18
+#define RELAY_SETTLE_MS 20
+#define ESP_LOGI(t, ...) 
+#define ESP_LOGW(t, ...) 
+static const char *TAG = "t";
+static int64_t now_us;           /* simulated clock */
+static int mode;                 /* 0 = continuous traffic, 1 = idle bus, 2 = traffic then quiet */
+static int relay = 0, feeds = 0;
+static volatile bool relaying;
+static volatile int64_t next_try_us;
+typedef void *SemaphoreHandle_t;
+#define portMAX_DELAY 0
+static SemaphoreHandle_t unit_tx, panel_tx;
+static int xSemaphoreTake(SemaphoreHandle_t s, int t) { return 1; }
+static void xSemaphoreGive(SemaphoreHandle_t s) {}
+static void reattach_drivers(void) {}
+int64_t esp_timer_get_time(void) { return now_us; }
+void esp_task_wdt_reset(void) {}
+static void feed_watchdog(void) { feeds++; }
+void gpio_set_level(int pin, int v) { if (pin == GW_RELAY_GPIO) relay = v; }
+void vTaskDelay(int ms) { now_us += ms * 1000LL; }
+void uart_flush_input(int p) {}
+int uart_read_bytes(int port, uint8_t *b, int n, int timeout_ms) {
+    if (mode == 0) { now_us += 6000; return 8; }                  /* a byte burst every 6 ms */
+    if (mode == 1) { now_us += timeout_ms * 1000LL; return 0; }   /* nothing on the bus */
+    if (now_us < 1200000) { now_us += 20000; return 8; }          /* traffic for 1.2 s, then quiet */
+    now_us += timeout_ms * 1000LL; return 0;
+}
+@ENGAGE@
+int main(void) {
+    const char *names[] = {"continuous traffic", "idle bus", "traffic then quiet gap"};
+    int fails = 0;
+    for (mode = 0; mode < 3; mode++) {
+        now_us = 0; relay = 0; relaying = false; feeds = 0; next_try_us = 0;
+        bool ok = engage();
+        int expect = (mode != 0);
+        printf("%-24s engage=%d relay=%d t=%.2f s feeds=%d next_try=%.1f s  %s\n", names[mode], ok, relay,
+               now_us / 1e6, feeds, next_try_us / 1e6, (ok == expect && relay == expect) ? "PASS" : "FAIL");
+        fails += !(ok == expect && relay == expect);
+    }
+    return fails;
+}
