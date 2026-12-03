@@ -51,7 +51,8 @@ unit through the gateway.
 ## Versions
 
 Tags: `hw-revX` for board revisions, `fw-vX.Y` for firmware releases. ESP-IDF stamps the
-firmware with `git describe`, so `/status` shows the version it was built from.
+firmware with `git describe --match "fw-v*"` minus the `fw-` prefix, so `/status` shows e.g.
+`v1.1` on a tag, `v1.1-3-gabc1234` three commits later, `-dirty` with uncommitted changes.
 
 ## License
 

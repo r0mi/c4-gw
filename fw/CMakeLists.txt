@@ -7,7 +7,9 @@ execute_process(COMMAND git describe --always --tags --dirty --match "fw-v*"
                 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
                 OUTPUT_VARIABLE PROJECT_VER OUTPUT_STRIP_TRAILING_WHITESPACE
                 ERROR_QUIET)
-if(NOT PROJECT_VER)
+if(PROJECT_VER)
+    string(REGEX REPLACE "^fw-" "" PROJECT_VER "${PROJECT_VER}")   # tag fw-v1.2 -> version v1.2
+else()
     unset(PROJECT_VER)
 endif()
 
