@@ -52,3 +52,13 @@ unit through the gateway.
 
 Tags: `hw-revX` for board revisions, `fw-vX.Y` for firmware releases. ESP-IDF stamps the
 firmware with `git describe`, so `/status` shows the version it was built from.
+
+## License
+
+| Part | License |
+|---|---|
+| `hw/` (KiCad sources, BOM, fabrication outputs) | [CERN-OHL-P-2.0](hw/LICENSE) |
+| `fw/` | [MIT](fw/LICENSE) |
+| `tools/` | [MIT](tools/LICENSE) |
+
+Komfovent and C4 are trademarks of their owner; this project is not affiliated with Komfovent.

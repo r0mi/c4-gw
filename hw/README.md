@@ -69,3 +69,12 @@ Silk line width (min)                    0.160  limit 0.153  OK
    Apply 3.3 V from an external supply (- to TP3, + to J6 pin 7 / GPIO18): relay clicks, "GW" lights.
 4. Fit ICs and DevKit (flash it off the board or via USB on the board), then connect the real cables.
 5. On the real cables: panel works through relay switching, ESP32 reset, power loss, watchdog fault.
+
+## License
+Copyright Romi Agar 2026.
+
+This source describes Open Hardware and is licensed under the CERN-OHL-P v2 (see `LICENSE`).
+You may redistribute and modify this documentation and make products using it under the
+terms of the CERN-OHL-P v2 (https://cern.ch/cern-ohl). This documentation is distributed
+WITHOUT ANY EXPRESS OR IMPLIED WARRANTY, INCLUDING OF MERCHANTABILITY, SATISFACTORY QUALITY
+AND FITNESS FOR A PARTICULAR PURPOSE. Please see the CERN-OHL-P v2 for applicable conditions.

@@ -83,3 +83,6 @@ Rollback is enabled: a new image that never gets an IP address is reverted on th
 
 Healthy signs: `panel_late` and `panel_no_reply` stay at 0 (or near it) while HA polls,
 and `max_panel_latency_ms` stays well under the deadline.
+
+## License
+MIT, see `LICENSE`.
